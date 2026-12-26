@@ -15,6 +15,10 @@ Unreleased
     name and its arguments are in `Context.args`.
   - Better error messages when parsing fails.
 
+- PowerShell completion now parses its arguments with PowerShell quoting
+  rules, so backslashes in Windows paths are preserved, and quotes the
+  program name in the generated script. {issue}`3915`
+
 - An option name used by two options, such as `--dark`, raises a `TypeError`
   when parsing instead of showing a warning. This includes a boolean flag whose
   on name is the off name of another, such as `--dark/--light` and

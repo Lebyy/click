@@ -628,6 +628,20 @@ def test_fish_format_completion_escapes_help():
     assert fc.format_completion(item) == "plain,--at\tfirst\\nsecond third"
 
 
+def test_powershell_source_quotes_prog_name():
+    pc = PowerShellComplete(Command("x"), {}, "my cli", "_X_COMPLETE")
+    source = pc.source()
+    assert "-CommandName 'my cli'" in source
+    assert "& 'my cli'" in source
+
+
+def test_powershell_completion_args_keep_backslashes(monkeypatch):
+    monkeypatch.setenv("COMP_WORDS", r"cli sub C:\Users\ann\doc")
+    monkeypatch.setenv("COMP_CWORD", "3")
+    pc = PowerShellComplete(Command("cli"), {}, "cli", "_CLI_COMPLETE")
+    assert pc.get_completion_args() == (["sub", r"C:\Users\ann\doc"], "")
+
+
 def test_powershell_format_completion_escapes_help():
     pc = PowerShellComplete(Command("x"), {}, "x", "_X_COMPLETE")
     # Newlines (LF and CRLF) collapse to spaces so the help text stays

@@ -2,6 +2,7 @@ import pytest
 
 import click
 from click.shell_completion import split_arg_string
+from click.shell_completion import split_arg_string_powershell
 
 
 @pytest.mark.parametrize(
