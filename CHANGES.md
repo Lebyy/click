@@ -23,6 +23,9 @@ Unreleased
   `<stdin>` bytes to `<stdout>` as `^D` and `^Z`, and no longer passes them to
   the command. {pr}`3878`
 
+- With `show_envvar=True`, an option's error message includes an environment
+  variable derived from `auto_envvar_prefix`. {issue}`3914`
+
 ## Version 8.5.1
 
 Released 2026-11-06
