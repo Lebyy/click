@@ -6,26 +6,19 @@ import re
 import sys
 import typing as t
 from functools import update_wrapper
-from gettext import gettext as _
 from types import ModuleType
 from types import TracebackType
 
 from ._compat import _default_text_stderr
 from ._compat import _default_text_stdout
 from ._compat import _find_binary_writer
-from ._compat import binary_streams
 from ._compat import open_stream
 from ._compat import should_strip_ansi
 from ._compat import strip_ansi
-from ._compat import text_streams
 from ._compat import WIN
 from .globals import resolve_color_default
 
-if t.TYPE_CHECKING:
-    import typing_extensions as te
-
-    P = te.ParamSpec("P")
-
+P = t.ParamSpec("P")
 R = t.TypeVar("R")
 
 
@@ -180,7 +173,7 @@ class _LazyFile:
         if self.should_close:
             self.close()
 
-    def __enter__(self) -> _LazyFile:
+    def __enter__(self) -> t.Self:
         return self
 
     def __exit__(
@@ -219,7 +212,7 @@ class _KeepOpenFile:
     def __getattr__(self, name: str) -> t.Any:
         return getattr(self._file, name)
 
-    def __enter__(self) -> _KeepOpenFile:
+    def __enter__(self) -> t.Self:
         return self
 
     def __exit__(
@@ -332,50 +325,6 @@ def echo(
 
     file.write(out)  # type: ignore
     file.flush()
-
-
-def _get_binary_stream(name: t.Literal["stdin", "stdout", "stderr"]) -> t.BinaryIO:
-    """Returns a system stream for byte processing.
-
-    .. deprecated:: 8.5.0
-        Will be removed in Click 9.0.
-
-    :param name: the name of the stream to open.  Valid names are ``'stdin'``,
-                 ``'stdout'`` and ``'stderr'``
-
-    :meta private:
-    """
-    opener = binary_streams.get(name)
-    if opener is None:
-        raise TypeError(_("Unknown standard stream '{name}'").format(name=name))
-    return opener()
-
-
-def _get_text_stream(
-    name: t.Literal["stdin", "stdout", "stderr"],
-    encoding: str | None = None,
-    errors: str | None = "strict",
-) -> t.TextIO:
-    """Returns a system stream for text processing.
-
-    .. deprecated:: 8.5.0
-        Will be removed in Click 9.0.
-
-    This usually returns a wrapped stream around a binary stream returned from
-    :func:`get_binary_stream` but it also can take shortcuts for already
-    correctly configured streams.
-
-
-    :param name: the name of the stream to open.  Valid names are ``'stdin'``,
-                 ``'stdout'`` and ``'stderr'``
-    :param encoding: overrides the detected default encoding.
-    :param errors: overrides the default error mode.
-    :meta private:
-    """
-    opener = text_streams.get(name)
-    if opener is None:
-        raise TypeError(_("Unknown standard stream '{name}'").format(name=name))
-    return opener(encoding, errors)
 
 
 def open_file(
@@ -652,25 +601,3 @@ def _expand_args(
             out.extend(matches)
 
     return out
-
-
-def __getattr__(name: str) -> object:
-    import warnings
-
-    if name in {
-        "LazyFile",
-        "KeepOpenFile",
-        "make_default_short_help",
-        "PacifyFlushWrapper",
-        "safecall",
-        "get_text_stream",
-        "get_binary_stream",
-    }:
-        warnings.warn(
-            f"'click.utils.{name}' is deprecated and will be removed in Click 9.0.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return globals()[f"_{name}"]
-
-    raise AttributeError(name)

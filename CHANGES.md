@@ -1,9 +1,65 @@
-## Version 8.6.0
+## Version 9.0.0
 
 Unreleased
 
+- The old parser, deprecated in 8.2, is removed. {meth}`Command.parse_args`
+  parses arguments directly. {issue}`2205`
+
+  - `OptionParser` is removed from `click` and `click.parser`, along with
+    `click.parser.Option`, `Argument`, `ParsingState`, `normalize_opt`, and
+    `split_opt`. `split_arg_string` is available as
+    {func}`click.split_arg_string`.
+    Use `optparse` from the standard library if you need the old parser.
+  - `Command.make_parser` and `Parameter.add_to_parser` are removed.
+  - `Context.protected_args`, deprecated in 8.2, is removed. The subcommand
+    name and its arguments are in `Context.args`.
+  - Better error messages when parsing fails.
+
+- An option name used by two options, such as `--dark`, raises a `TypeError`
+  when parsing instead of showing a warning. This includes a boolean flag whose
+  on name is the off name of another, such as `--dark/--light` and
+  `--light/--dark`, which showed no warning. {pr}`3924`
+
+- Option names that only become equal after `token_normalize_func`, such as
+  `-v` and `-V` with a lower-casing function, raise a `TypeError` when parsing
+  instead of one silently making the other unreachable. This includes the on
+  and off names of a boolean flag, such as `-s/-S`.
+
+- An optional argument declared before a required variadic (`nargs=-1`)
+  argument raises a `TypeError` when parsing, since its default could never be
+  used. Use an option instead. {pr}`3924`
+
+- An option with an optional value accepts a value that starts with a dash
+  when it is attached, like `--level=-2` or `-l-2`. {pr}`3924`
+
+- Drop support for Python 3.10. {pr}`3920` {pr}`3921`
+
+- Allow `flit_core` 4 as build backend. {pr}`3936`
+
+- Remove deprecated classes and functions: {pr}`3929`
+
+  - `BaseCommand`, deprecated in 8.2, is removed. Use {class}`Command`
+    instead.
+  - `MultiCommand`, deprecated in 8.2, is removed. Use {class}`Group` instead.
+  - `get_binary_stream`, deprecated in 8.5, is removed from `click` and
+    `click.utils`.
+  - `get_text_stream`, deprecated in 8.5, is removed from `click` and
+    `click.utils`.
+  - `click.utils.LazyFile`, deprecated in 8.5, is removed.
+  - `click.utils.KeepOpenFile`, deprecated in 8.5, is removed.
+  - `click.utils.make_default_short_help`, deprecated in 8.5, is removed.
+  - `click.utils.PacifyFlushWrapper`, deprecated in 8.5, is removed.
+  - `click.utils.safecall`, deprecated in 8.5, is removed.
+  - `CliRunner.isolated_filesystem`, deprecated in 8.5, is removed. Use
+    {class}`tempfile.TemporaryDirectory` or pytest's `tmp_path` fixture with
+    absolute paths instead.
+
+- Remove the private helpers behind `get_binary_stream` and `get_text_stream`:
+  `click.utils._get_binary_stream`, and `binary_streams`, `text_streams` and
+  `get_binary_stderr` from `click._compat`. {pr}`3941`
+
 - A parameter name that is not a valid Python identifier, or that is a Python
-  keyword, is deprecated and raises `TypeError` in Click 9.0. {pr}`3866`
+  keyword, is deprecated and will raise `TypeError` in a future Click release. {pr}`3866`
 - An {class}`Option` name written as a Python identifier is deprecated when it
   is not already lower-cased. {pr}`3866`
 - Add {attr}`Parameter.spec`, which returns how the user spells the parameter on
@@ -14,14 +70,20 @@ Unreleased
 - Error messages and deprecation warnings name an option by its spec instead of
   its internal name, so they read `The option '--my-option' is deprecated.` where
   they read `The option 'my_option' is deprecated.` before. {pr}`3877`
-- {attr}`Parameter.human_readable_name` is deprecated and will be removed in
-  Click 9.0. Use {attr}`Parameter.spec` instead. It returned the internal name
-  for options, so its value changes from `my_option` to `--my-option`. Click no
-  longer reads it, and a subclass that overrides it gets a warning when the class
-  is defined. {pr}`3877`
+- {attr}`Parameter.human_readable_name` is deprecated and will be removed in a
+  future Click release. Use {attr}`Parameter.spec` instead. It returned the
+  internal name for options, so its value changes from `my_option` to
+  `--my-option`. Click no longer reads it, and a subclass that overrides it gets
+  a warning when the class is defined. {pr}`3877`
+- `Parameter.consume_value` is deprecated and will be removed. {pr}`3924`
 - With `echo_stdin=True`, {class}`CliRunner` echoes the `\x04` and `\x1a`
   `<stdin>` bytes to `<stdout>` as `^D` and `^Z`, and no longer passes them to
   the command. {pr}`3878`
+- {meth}`CliRunner.invoke` accepts a new `context_settings` argument, to allow
+  passing settings to the {class}`Context` of the command which cannot be given as extra
+  keyword arguments like `color`. {issue}`2110` {pr}`3896`
+- Help pages no longer break a line within a hyphenated word, like an option
+  name, or within a long word. {issue}`3362` {pr}`3902`
 
 - With `show_envvar=True`, an option's error message includes an environment
   variable derived from `auto_envvar_prefix`. {issue}`3914`

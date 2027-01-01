@@ -10,14 +10,13 @@ import pytest
 import click
 from click.exceptions import ClickException
 from click.testing import CliRunner
-from click.utils import _get_binary_stream
 
 
 def test_runner():
     @click.command()
     def test():
-        i = _get_binary_stream("stdin")
-        o = _get_binary_stream("stdout")
+        i = sys.stdin.buffer
+        o = sys.stdout.buffer
         while True:
             chunk = i.read(4096)
             if not chunk:
@@ -34,8 +33,8 @@ def test_runner():
 def test_echo_stdin_stream():
     @click.command()
     def test():
-        i = _get_binary_stream("stdin")
-        o = _get_binary_stream("stdout")
+        i = sys.stdin.buffer
+        o = sys.stdout.buffer
         while True:
             chunk = i.read(4096)
             if not chunk:
@@ -106,7 +105,7 @@ def test_echo_stdin_control_bytes(data, echo, read):
 
     @click.command()
     def test():
-        click.echo(repr(_get_binary_stream("stdin").read()))
+        click.echo(repr(sys.stdin.buffer.read()))
 
     result = CliRunner(echo_stdin=True).invoke(test, input=data)
     assert not result.exception
@@ -117,8 +116,8 @@ def test_echo_stdin_control_bytes(data, echo, read):
     "read_lines",
     [
         pytest.param(lambda: list(sys.stdin), id="text"),
-        pytest.param(lambda: list(_get_binary_stream("stdin")), id="binary"),
-        pytest.param(lambda: _get_binary_stream("stdin").readlines(), id="readlines"),
+        pytest.param(lambda: list(sys.stdin.buffer), id="binary"),
+        pytest.param(lambda: sys.stdin.buffer.readlines(), id="readlines"),
     ],
 )
 def test_echo_stdin_control_byte_is_not_a_line(read_lines):
@@ -136,8 +135,8 @@ def test_echo_stdin_control_byte_is_not_a_line(read_lines):
 def test_runner_with_stream():
     @click.command()
     def test():
-        i = _get_binary_stream("stdin")
-        o = _get_binary_stream("stdout")
+        i = sys.stdin.buffer
+        o = sys.stdout.buffer
         while True:
             chunk = i.read(4096)
             if not chunk:
@@ -472,6 +471,92 @@ def test_command_standalone_mode_returns_value():
     assert result.exit_code == 0
 
 
+@pytest.mark.parametrize(
+    ("runner_color", "context_settings", "context_color", "styled"),
+    [
+        # Without a ``color`` setting, the context has no color of its own, and
+        # the ``color`` of the runner decides.
+        (False, None, None, False),
+        (True, None, None, True),
+        (False, {}, None, False),
+        (True, {}, None, True),
+        (False, {"color": None}, None, False),
+        (True, {"color": None}, None, True),
+        # A ``color`` setting reaches the context, where it overrides the
+        # ``color`` of the runner.
+        (False, {"color": True}, True, True),
+        (True, {"color": True}, True, True),
+        (False, {"color": False}, False, False),
+        (True, {"color": False}, False, False),
+    ],
+)
+def test_context_settings_color(runner_color, context_settings, context_color, styled):
+    """``color`` names a parameter of ``invoke()`` and a context setting.
+    ``context_settings`` carries the second one, which ``extra`` cannot.
+    """
+
+    @click.command()
+    @click.pass_context
+    def cli(ctx):
+        click.secho("hello world", fg="blue")
+        return ctx.color
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        color=runner_color,
+        context_settings=context_settings,
+        standalone_mode=False,
+    )
+    assert not result.exception
+    assert result.return_value is context_color
+    expected = click.style("hello world", fg="blue") if styled else "hello world"
+    assert result.output == f"{expected}\n"
+
+
+@pytest.mark.parametrize("terminal_width", [100, None])
+def test_context_settings_override_command(terminal_width):
+    """Settings given to ``invoke()`` take precedence over the ones the command
+    declares, for that invocation only.
+    """
+
+    @click.command(context_settings={"terminal_width": 60, "max_content_width": 70})
+    @click.pass_context
+    def cli(ctx):
+        return ctx.terminal_width, ctx.max_content_width
+
+    runner = CliRunner()
+
+    result = runner.invoke(
+        cli, context_settings={"terminal_width": terminal_width}, standalone_mode=False
+    )
+    assert result.return_value == (terminal_width, 70)
+
+    result = runner.invoke(cli, standalone_mode=False)
+    assert result.return_value == (60, 70)
+    assert cli.context_settings == {"terminal_width": 60, "max_content_width": 70}
+
+
+def test_context_settings_duplicates_extra():
+    """A setting given in both ``extra`` and ``context_settings`` fails like a
+    keyword argument given twice.
+    """
+
+    @click.command()
+    def cli():
+        pass
+
+    runner = CliRunner()
+
+    with pytest.raises(TypeError, match="multiple values for keyword argument 'obj'"):
+        runner.invoke(
+            cli,
+            obj="extra",
+            context_settings={"obj": "settings"},
+            catch_exceptions=False,
+        )
+
+
 def test_file_stdin_attrs(runner):
     @click.command()
     @click.argument("f", type=click.File())
@@ -483,25 +568,8 @@ def test_file_stdin_attrs(runner):
     assert result.output == "<stdin>\nr"
 
 
-@pytest.mark.filterwarnings("ignore:'isolated_filesystem':DeprecationWarning")
-def test_isolated_runner(runner):
-    with runner.isolated_filesystem() as d:
-        assert os.path.exists(d)
-
-    assert not os.path.exists(d)
-
-
-@pytest.mark.filterwarnings("ignore:'isolated_filesystem':DeprecationWarning")
-def test_isolated_runner_custom_tempdir(runner, tmp_path):
-    with runner.isolated_filesystem(temp_dir=tmp_path) as d:
-        assert os.path.exists(d)
-
-    assert os.path.exists(d)
-    os.rmdir(d)
-
-
-def test_tempdir_replacement_pattern(runner, tmp_path):
-    """The replacement for ``isolated_filesystem()``: a temp dir and absolute paths.
+def test_tempdir_pattern(runner, tmp_path):
+    """Isolate the filesystem with a temp dir and absolute paths.
 
     Rather than changing the working directory, create a directory (here with
     pytest's ``tmp_path``; ``tempfile.TemporaryDirectory`` works the same) and
@@ -522,11 +590,10 @@ def test_tempdir_replacement_pattern(runner, tmp_path):
 
 
 def test_tempdir_isolation_is_thread_safe():
-    """The recommended replacement is thread-safe, unlike ``isolated_filesystem()``.
+    """Isolating the filesystem with a temp dir per thread is thread-safe.
 
     Each thread owns a ``tempfile.TemporaryDirectory`` and works through absolute paths,
-    so there is no ``os.chdir`` and no process-global CWD race (the reason
-    ``isolated_filesystem()`` is not thread-safe).
+    so there is no ``os.chdir`` and no process-global CWD race.
 
     ``invoke()`` is deliberately not called concurrently here: it redirects the
     process-global standard streams, so parallel invocations in one process

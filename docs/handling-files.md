@@ -18,6 +18,9 @@ Click supports working with files with the {class}`File` type. Some notable feat
   This is a common pattern for POSIX command line utilities.
 - Deals with `str` and `bytes` correctly for all versions of Python.
 
+The command receives each file as a file object, which it can read or write directly. To get the path given on the
+command line, use the {class}`Path` type.
+
 Example:
 
 ```{eval-rst}
@@ -38,7 +41,9 @@ And from the command line:
 
 .. click:run::
 
-    with isolated_filesystem():
+    import contextlib, tempfile
+
+    with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
         invoke(inout, args=['-', 'hello.txt'], input=['hello'],
                terminate_input=True)
         invoke(inout, args=['hello.txt', '-'])
@@ -70,7 +75,9 @@ And from the command line:
 
 .. click:run::
 
-    with isolated_filesystem():
+    import contextlib, tempfile
+
+    with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
         with open('hello.txt', 'w') as f:
             f.write('Hello World!\n')
         invoke(touch, args=['hello.txt'])

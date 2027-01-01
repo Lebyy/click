@@ -18,12 +18,6 @@ class Sentinel(enum.Enum):
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}.{self.name}"
 
-    def __copy__(self) -> Sentinel:
-        return self
-
-    def __deepcopy__(self, memo: dict[int, t.Any]) -> Sentinel:
-        return self
-
     def __reduce_ex__(self, protocol: object) -> tuple[t.Any, ...]:
         return getattr, (self.__class__, self.name)
 
@@ -35,7 +29,7 @@ FLAG_NEEDS_VALUE: t.Literal[Sentinel.FLAG_NEEDS_VALUE] = Sentinel.FLAG_NEEDS_VAL
 """Sentinel used to indicate an option was passed as a flag without a
 value but is not a flag option.
 
-``Option.consume_value`` uses this to prompt or use the ``flag_value``.
+``Option._consume_value`` uses this to prompt or use the ``flag_value``.
 """
 
 T_UNSET: t.TypeAlias = t.Literal[Sentinel.UNSET]

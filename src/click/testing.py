@@ -363,7 +363,7 @@ class CliRunner:
         output from stale stream references, C extensions, and subprocesses.
         ``fd`` is not supported on Windows.
 
-    .. versionchanged:: 8.6.0
+    .. versionchanged:: 9.0.0
         ``echo_stdin`` echoes the `<stdin>` bytes ``\\x04`` and ``\\x1a`` to
         `<stdout>` as ``^D`` and ``^Z`` and no longer passes them to the command.
 
@@ -630,6 +630,7 @@ class CliRunner:
         env: cabc.Mapping[str, str | None] | None = None,
         catch_exceptions: bool | None = None,
         color: bool = False,
+        context_settings: cabc.Mapping[str, t.Any] | None = None,
         **extra: t.Any,
     ) -> Result:
         """Invokes a command in an isolated environment.  The arguments are
@@ -652,6 +653,14 @@ class CliRunner:
         :param extra: the keyword arguments to pass to :meth:`main`.
         :param color: whether the output should contain color codes. The
                       application can still override this explicitly.
+        :param context_settings: settings to pass to the
+            :class:`~click.Context` of the command. They take precedence
+            over the ``context_settings`` of the command. Unlike ``extra``,
+            they can hold a setting named like a parameter of this method,
+            such as ``color``.
+
+        .. versionchanged:: 9.0.0
+            Added the ``context_settings`` parameter.
 
         .. versionadded:: 8.2
             The result object has the ``output_bytes`` attribute with
@@ -713,7 +722,12 @@ class CliRunner:
                 prog_name = self.get_default_prog_name(cli)
 
             try:
-                return_value = cli.main(args=args or (), prog_name=prog_name, **extra)
+                return_value = cli.main(
+                    args=args or (),
+                    prog_name=prog_name,
+                    **extra,
+                    **(context_settings or {}),
+                )
             except SystemExit as e:
                 exc_info = sys.exc_info()
                 e_code = t.cast("int | t.Any | None", e.code)
@@ -766,61 +780,3 @@ class CliRunner:
             exception=exception,
             exc_info=exc_info,  # type: ignore
         )
-
-    @contextlib.contextmanager
-    def isolated_filesystem(
-        self, temp_dir: str | os.PathLike[str] | None = None
-    ) -> cabc.Generator[str]:
-        """A context manager that creates a temporary directory and
-        changes the current working directory to it. This isolates tests
-        that affect the contents of the CWD to prevent them from
-        interfering with each other.
-
-        .. warning::
-            This helper predates Python 3 and modern pytest, and is not thread-safe: it
-            relies on :func:`os.chdir`, which mutates process-global state, and
-            :meth:`invoke` swaps the process-global standard streams too. Parallelize
-            tests with processes (``pytest-xdist``), not threads. Locking the runner was
-            declined: a lock leaves the global-state mutation in place, and serializing
-            thread-unsafe tests is the job of the test framework. A ``set_filesystem()``
-            API was declined as unneeded: pytest's ``tmp_path`` and
-            ``monkeypatch.chdir()`` cover that case.
-
-        :param temp_dir: Create the temporary directory under this
-            directory. If given, the created directory is not removed
-            when exiting.
-
-        .. deprecated:: 8.5.0
-            Will be removed in Click 9.0. Use
-            :class:`tempfile.TemporaryDirectory` or pytest's
-            ``tmp_path`` fixture with absolute paths instead.
-
-        .. versionchanged:: 8.0
-            Added the ``temp_dir`` parameter.
-        """
-        import warnings
-
-        warnings.warn(
-            "'isolated_filesystem' is deprecated and will be removed in Click"
-            " 9.0. Use 'tempfile.TemporaryDirectory' or pytest's 'tmp_path'"
-            " fixture with absolute paths instead.",
-            DeprecationWarning,
-            stacklevel=3,
-        )
-
-        cwd = os.getcwd()
-        dt = tempfile.mkdtemp(dir=temp_dir)
-        os.chdir(dt)
-
-        try:
-            yield dt
-        finally:
-            os.chdir(cwd)
-
-            if temp_dir is None:
-                import shutil
-
-                try:
-                    shutil.rmtree(dt)
-                except OSError:
-                    pass

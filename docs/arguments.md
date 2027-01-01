@@ -95,6 +95,11 @@ And from the command line:
    more about how to handle files in parameters.
 ```
 
+An optional argument cannot come before a required variadic argument.
+The optional argument would take the first value every time, so its
+default would never be used. Click raises a `TypeError` when it parses
+such a command. Use an option instead.
+
 ## Argument Escape Sequences
 
 If you want to process arguments that look like options, like a file
@@ -163,7 +168,9 @@ And from the command line:
 
 .. click:run::
 
-    with isolated_filesystem():
+    import contextlib, tempfile
+
+    with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
         # Writing the file in the filesystem.
         with open('hello.txt', 'w') as f:
             f.write('Hello World!')
@@ -184,7 +191,9 @@ And from the command line:
 
 .. click:run::
 
-    with isolated_filesystem():
+    import contextlib, tempfile
+
+    with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
         # Writing the file in the filesystem.
         with open('hello.txt', 'w') as f:
             f.write('Hello World from second variable!')
